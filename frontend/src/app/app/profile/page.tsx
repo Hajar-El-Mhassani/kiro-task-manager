@@ -2,123 +2,334 @@
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { fetchTasks } from '@/lib/api';
-import { Task } from '@/types/task';
+import { getProfile, updateProfile } from '@/lib/authApi';
+import { updateProfileSchema } from '@/lib/validation';
+import { ZodError } from 'zod';
+import ImageUpload from '@/components/ImageUpload';
 
 export default function ProfilePage() {
-  const { username, token } = useAuth();
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const { token } = useAuth();
+  const [profile, setProfile] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isEditing, setIsEditing] = useState(false);
+  
+  // Edit form state
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [profileImage, setProfileImage] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [successMessage, setSuccessMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [uploadError, setUploadError] = useState('');
 
   useEffect(() => {
-    const loadTasks = async () => {
-      if (!token) return;
-      
-      try {
-        const data = await fetchTasks(token);
-        setTasks(data);
-      } catch (err) {
-        console.error('Failed to load tasks for stats:', err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    loadTasks();
+    loadData();
   }, [token]);
 
-  const totalTasks = tasks.length;
-  const todoTasks = tasks.filter(t => t.status === 'todo').length;
-  const inProgressTasks = tasks.filter(t => t.status === 'in_progress').length;
-  const doneTasks = tasks.filter(t => t.status === 'done').length;
-  const highPriorityTasks = tasks.filter(t => t.priority === 'high').length;
+  const loadData = async () => {
+    if (!token) return;
+    
+    try {
+      const profileData = await getProfile(token);
+      
+      setProfile(profileData.user);
+      setEmail(profileData.user.email);
+      setPhone(profileData.user.phone || '');
+      setProfileImage(profileData.user.profileImage || '');
+    } catch (err) {
+      console.error('Failed to load data:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleEditToggle = () => {
+    setIsEditing(!isEditing);
+    setErrors({});
+    setSuccessMessage('');
+    setErrorMessage('');
+    setUploadError('');
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+  };
+
+  const handleImageUpload = (imageUrl: string) => {
+    setProfileImage(imageUrl);
+    setUploadError('');
+    setSuccessMessage('Profile image uploaded! Click "Save Changes" to update.');
+  };
+
+  const handleImageError = (error: string) => {
+    setUploadError(error);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrors({});
+    setSuccessMessage('');
+    setErrorMessage('');
+
+    if (!token) return;
+
+    try {
+      // Validate with Zod
+      const updates: any = {
+        email: email !== profile.email ? email : undefined,
+        phone: phone !== profile.phone ? phone : undefined,
+        profileImage: profileImage !== profile.profileImage ? profileImage : undefined,
+      };
+
+      if (newPassword) {
+        updates.currentPassword = currentPassword;
+        updates.newPassword = newPassword;
+        updates.confirmNewPassword = confirmNewPassword;
+      }
+
+      const validatedData = updateProfileSchema.parse(updates);
+
+      setIsSaving(true);
+
+      const response = await updateProfile(token, validatedData);
+      
+      if (response.success) {
+        setProfile(response.user);
+        setProfileImage(response.user.profileImage || '');
+        setSuccessMessage('Profile updated successfully!');
+        setIsEditing(false);
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmNewPassword('');
+        
+        // Dispatch event to update profile image in layout
+        window.dispatchEvent(new CustomEvent('profileUpdated', {
+          detail: { profileImage: response.user.profileImage || '' }
+        }));
+      }
+    } catch (err) {
+      if (err instanceof ZodError) {
+        const fieldErrors: Record<string, string> = {};
+        err.errors.forEach((error) => {
+          const field = error.path[0] as string;
+          fieldErrors[field] = error.message;
+        });
+        setErrors(fieldErrors);
+      } else {
+        setErrorMessage(err instanceof Error ? err.message : 'Failed to update profile');
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div>
+        <p className="text-gray-500">Loading profile...</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <h1 className="text-4xl font-bold text-gray-900 mb-8">Profile</h1>
+    <div>
+      <h1 className="text-3xl font-bold text-gray-900 mb-6">Profile</h1>
 
-      {/* User Info Card */}
-      <div className="bg-white rounded-lg shadow-md p-6 mb-6">
-        <h2 className="text-2xl font-semibold mb-4">Account Information</h2>
-        <div className="space-y-3">
-          <div className="flex items-center">
-            <span className="text-gray-600 w-32">Username:</span>
-            <span className="font-medium text-gray-900">{username}</span>
-          </div>
-          <div className="flex items-center">
-            <span className="text-gray-600 w-32">Account Type:</span>
-            <span className="font-medium text-gray-900">Standard User</span>
-          </div>
-          <div className="flex items-center">
-            <span className="text-gray-600 w-32">Status:</span>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-              Active
-            </span>
-          </div>
+      {successMessage && (
+        <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6">
+          {successMessage}
         </div>
-      </div>
+      )}
 
-      {/* Task Statistics */}
+      {errorMessage && (
+        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
+          {errorMessage}
+        </div>
+      )}
+
+      {/* Personal Information Card */}
       <div className="bg-white rounded-lg shadow-md p-6 mb-6">
-        <h2 className="text-2xl font-semibold mb-4">Task Statistics</h2>
-        
-        {isLoading ? (
-          <p className="text-gray-500">Loading statistics...</p>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-            <div className="bg-blue-50 p-4 rounded-lg">
-              <div className="text-3xl font-bold text-blue-600">{totalTasks}</div>
-              <div className="text-sm text-gray-600 mt-1">Total Tasks</div>
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-2xl font-semibold">Personal Information</h2>
+          <button
+            onClick={handleEditToggle}
+            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition text-sm font-medium"
+          >
+            {isEditing ? 'Cancel' : 'Edit Profile'}
+          </button>
+        </div>
+
+        {!isEditing ? (
+          <>
+            {/* Profile Image Display (View Mode) */}
+            <div className="flex justify-center mb-6 pb-6 border-b">
+              {profileImage ? (
+                <img
+                  src={profileImage}
+                  alt="Profile"
+                  className="w-32 h-32 rounded-full object-cover border-4 border-blue-500 shadow-lg"
+                />
+              ) : (
+                <div className="w-32 h-32 rounded-full bg-gray-200 flex items-center justify-center border-4 border-gray-300">
+                  <span className="text-4xl text-gray-400">👤</span>
+                </div>
+              )}
             </div>
-            <div className="bg-yellow-50 p-4 rounded-lg">
-              <div className="text-3xl font-bold text-yellow-600">{todoTasks}</div>
-              <div className="text-sm text-gray-600 mt-1">To Do</div>
-            </div>
-            <div className="bg-purple-50 p-4 rounded-lg">
-              <div className="text-3xl font-bold text-purple-600">{inProgressTasks}</div>
-              <div className="text-sm text-gray-600 mt-1">In Progress</div>
-            </div>
-            <div className="bg-green-50 p-4 rounded-lg">
-              <div className="text-3xl font-bold text-green-600">{doneTasks}</div>
-              <div className="text-sm text-gray-600 mt-1">Completed</div>
-            </div>
-            <div className="bg-red-50 p-4 rounded-lg">
-              <div className="text-3xl font-bold text-red-600">{highPriorityTasks}</div>
-              <div className="text-sm text-gray-600 mt-1">High Priority</div>
-            </div>
-            <div className="bg-gray-50 p-4 rounded-lg">
-              <div className="text-3xl font-bold text-gray-600">
-                {totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0}%
+            <div className="space-y-3">
+              <div className="flex items-center">
+                <span className="text-gray-600 w-32">Username:</span>
+                <span className="font-medium text-gray-900">{profile?.username}</span>
               </div>
-              <div className="text-sm text-gray-600 mt-1">Completion Rate</div>
+              <div className="flex items-center">
+                <span className="text-gray-600 w-32">Email:</span>
+                <span className="font-medium text-gray-900">{profile?.email}</span>
+              </div>
+              <div className="flex items-center">
+                <span className="text-gray-600 w-32">Phone:</span>
+                <span className="font-medium text-gray-900">{profile?.phone || 'Not provided'}</span>
+              </div>
+              <div className="flex items-center">
+                <span className="text-gray-600 w-32">Member Since:</span>
+                <span className="font-medium text-gray-900">
+                  {new Date(profile?.createdAt).toLocaleDateString()}
+                </span>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          </>
+        ) : (
+          <>
+            {/* Profile Image Upload (Edit Mode) */}
+            <div className="flex justify-center mb-6 pb-6 border-b">
+              <ImageUpload
+                currentImage={profileImage}
+                onImageUpload={handleImageUpload}
+                onError={handleImageError}
+              />
+            </div>
 
-      {/* Settings Section */}
-      <div className="bg-white rounded-lg shadow-md p-6">
-        <h2 className="text-2xl font-semibold mb-4">Settings</h2>
-        <div className="space-y-4">
-          <div className="border-b pb-4">
-            <h3 className="font-medium text-gray-900 mb-2">Preferences</h3>
-            <p className="text-gray-600 text-sm">
-              Customize your task management experience (Coming soon)
-            </p>
-          </div>
-          <div className="border-b pb-4">
-            <h3 className="font-medium text-gray-900 mb-2">Notifications</h3>
-            <p className="text-gray-600 text-sm">
-              Manage your notification preferences (Coming soon)
-            </p>
-          </div>
-          <div>
-            <h3 className="font-medium text-gray-900 mb-2">Account Security</h3>
-            <p className="text-gray-600 text-sm">
-              Change password and security settings (Coming soon)
-            </p>
-          </div>
-        </div>
+            {uploadError && (
+              <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                {uploadError}
+              </div>
+            )}
+
+            {/* Edit Form */}
+          <form onSubmit={handleSave} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Email
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                  errors.email ? 'border-red-500' : 'border-gray-300'
+                }`}
+              />
+              {errors.email && (
+                <p className="text-red-500 text-xs mt-1">{errors.email}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Phone (Optional)
+              </label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                  errors.phone ? 'border-red-500' : 'border-gray-300'
+                }`}
+                placeholder="+1234567890"
+              />
+              {errors.phone && (
+                <p className="text-red-500 text-xs mt-1">{errors.phone}</p>
+              )}
+            </div>
+
+            <div className="border-t pt-4 mt-4">
+              <h3 className="font-medium text-gray-900 mb-3">Change Password (Optional)</h3>
+              
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Current Password
+                  </label>
+                  <input
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                      errors.currentPassword ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                  />
+                  {errors.currentPassword && (
+                    <p className="text-red-500 text-xs mt-1">{errors.currentPassword}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    New Password
+                  </label>
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                      errors.newPassword ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                  />
+                  {errors.newPassword && (
+                    <p className="text-red-500 text-xs mt-1">{errors.newPassword}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Confirm New Password
+                  </label>
+                  <input
+                    type="password"
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                      errors.confirmNewPassword ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                  />
+                  {errors.confirmNewPassword && (
+                    <p className="text-red-500 text-xs mt-1">{errors.confirmNewPassword}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex gap-3 pt-4">
+              <button
+                type="submit"
+                disabled={isSaving}
+                className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 disabled:bg-gray-400 transition font-medium"
+              >
+                {isSaving ? 'Saving...' : 'Save Changes'}
+              </button>
+              <button
+                type="button"
+                onClick={handleEditToggle}
+                className="flex-1 bg-gray-200 text-gray-700 py-2 px-4 rounded-md hover:bg-gray-300 transition font-medium"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+          </>
+        )}
       </div>
     </div>
   );

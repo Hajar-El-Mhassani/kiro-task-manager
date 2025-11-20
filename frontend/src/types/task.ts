@@ -1,5 +1,6 @@
 export interface Task {
   id: string;
+  username: string;
   title: string;
   description?: string;
   status: 'todo' | 'in_progress' | 'done';

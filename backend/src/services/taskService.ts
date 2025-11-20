@@ -10,10 +10,14 @@ const VALID_PRIORITIES = ['low', 'medium', 'high'];
 export class TaskService {
   private tableName = config.taskTableName;
 
-  async getAllTasks(): Promise<Task[]> {
+  async getAllTasks(username: string): Promise<Task[]> {
     try {
       const command = new ScanCommand({
         TableName: this.tableName,
+        FilterExpression: 'username = :username',
+        ExpressionAttributeValues: {
+          ':username': username,
+        },
       });
 
       const response = await docClient.send(command);
@@ -24,7 +28,7 @@ export class TaskService {
     }
   }
 
-  async getTaskById(id: string): Promise<Task | null> {
+  async getTaskById(id: string, username: string): Promise<Task | null> {
     try {
       const command = new GetCommand({
         TableName: this.tableName,
@@ -32,14 +36,21 @@ export class TaskService {
       });
 
       const response = await docClient.send(command);
-      return (response.Item as Task) || null;
+      const task = response.Item as Task;
+      
+      // Verify task belongs to user
+      if (task && task.username !== username) {
+        return null;
+      }
+      
+      return task || null;
     } catch (error) {
       console.error('Error fetching task:', error);
       throw new Error('Failed to fetch task from database');
     }
   }
 
-  async createTask(input: CreateTaskInput): Promise<Task> {
+  async createTask(input: CreateTaskInput, username: string): Promise<Task> {
     // Validate required fields
     if (!input.title || input.title.trim() === '') {
       throw new Error('Title is required');
@@ -66,6 +77,7 @@ export class TaskService {
     const now = new Date().toISOString();
     const task: Task = {
       id: uuidv4(),
+      username: username,
       title: input.title.trim(),
       description: input.description?.trim(),
       status: input.status || 'todo',
@@ -89,7 +101,7 @@ export class TaskService {
     }
   }
 
-  async updateTask(id: string, updates: UpdateTaskInput): Promise<Task> {
+  async updateTask(id: string, updates: UpdateTaskInput, username: string): Promise<Task> {
     // Validate status if provided
     if (updates.status && !VALID_STATUSES.includes(updates.status)) {
       throw new Error(`Invalid status. Must be one of: ${VALID_STATUSES.join(', ')}`);
@@ -109,9 +121,14 @@ export class TaskService {
     }
 
     // Get existing task
-    const existingTask = await this.getTaskById(id);
+    const existingTask = await this.getTaskById(id, username);
     if (!existingTask) {
       throw new Error('Task not found');
+    }
+    
+    // Verify task belongs to user
+    if (existingTask.username !== username) {
+      throw new Error('Unauthorized');
     }
 
     // Merge updates with existing task
@@ -148,11 +165,16 @@ export class TaskService {
     }
   }
 
-  async deleteTask(id: string): Promise<void> {
+  async deleteTask(id: string, username: string): Promise<void> {
     // Check if task exists
-    const existingTask = await this.getTaskById(id);
+    const existingTask = await this.getTaskById(id, username);
     if (!existingTask) {
       throw new Error('Task not found');
+    }
+    
+    // Verify task belongs to user
+    if (existingTask.username !== username) {
+      throw new Error('Unauthorized');
     }
 
     try {

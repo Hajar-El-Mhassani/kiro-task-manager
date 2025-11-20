@@ -40,7 +40,13 @@ export default function LoginPage() {
         setError(response.error || 'Login failed');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed. Please try again.');
+      const errorMessage = err instanceof Error ? err.message : 'Login failed. Please try again.';
+      // Make the error message more user-friendly
+      if (errorMessage.includes('Invalid credentials') || errorMessage.includes('401')) {
+        setError('❌ Incorrect username or password. Please try again.');
+      } else {
+        setError(errorMessage);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -62,8 +68,11 @@ export default function LoginPage() {
           <h2 className="text-2xl font-bold text-gray-900 mb-6">Login</h2>
 
           {error && (
-            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-              {error}
+            <div className="bg-red-100 border-l-4 border-red-500 text-red-700 px-4 py-3 rounded mb-4 shadow-sm">
+              <div className="flex items-center">
+                <span className="text-lg mr-2">⚠️</span>
+                <span className="font-medium">{error}</span>
+              </div>
             </div>
           )}
 
@@ -122,12 +131,7 @@ export default function LoginPage() {
             </Link>
           </div>
 
-          {/* Demo credentials hint */}
-          <div className="mt-6 p-3 bg-blue-50 rounded-md">
-            <p className="text-sm text-blue-800 text-center">
-              <strong>Demo:</strong> admin / admin123
-            </p>
-          </div>
+      
         </div>
       </div>
     </div>
