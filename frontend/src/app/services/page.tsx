@@ -78,48 +78,42 @@ export default function ServicesPage() {
           
           <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
             <div className="bg-white p-4 rounded-lg shadow-md hover:shadow-xl transition transform hover:-translate-y-1">
-              <div className="text-blue-600 text-3xl mb-2">📋</div>
-              <h3 className="text-lg font-semibold mb-1">Task Tracking</h3>
+              <h3 className="text-lg font-semibold mb-2 text-blue-600">Task Tracking</h3>
               <p className="text-gray-600 text-sm">
                 Create, update, and organize your tasks with ease.
               </p>
             </div>
             
             <div className="bg-white p-4 rounded-lg shadow-md hover:shadow-xl transition transform hover:-translate-y-1">
-              <div className="text-blue-600 text-3xl mb-2">⚡</div>
-              <h3 className="text-lg font-semibold mb-1">Priority Management</h3>
+              <h3 className="text-lg font-semibold mb-2 text-blue-600">Priority Management</h3>
               <p className="text-gray-600 text-sm">
                 Set priorities to focus on what matters most.
               </p>
             </div>
             
             <div className="bg-white p-4 rounded-lg shadow-md hover:shadow-xl transition transform hover:-translate-y-1">
-              <div className="text-blue-600 text-3xl mb-2">📅</div>
-              <h3 className="text-lg font-semibold mb-1">Deadline Tracking</h3>
+              <h3 className="text-lg font-semibold mb-2 text-blue-600">Deadline Tracking</h3>
               <p className="text-gray-600 text-sm">
                 Never miss a deadline with visual indicators.
               </p>
             </div>
             
             <div className="bg-white p-4 rounded-lg shadow-md hover:shadow-xl transition transform hover:-translate-y-1">
-              <div className="text-blue-600 text-3xl mb-2">🎯</div>
-              <h3 className="text-lg font-semibold mb-1">Status Updates</h3>
+              <h3 className="text-lg font-semibold mb-2 text-blue-600">Status Updates</h3>
               <p className="text-gray-600 text-sm">
                 Track progress with To Do, In Progress, and Done.
               </p>
             </div>
             
             <div className="bg-white p-4 rounded-lg shadow-md hover:shadow-xl transition transform hover:-translate-y-1">
-              <div className="text-blue-600 text-3xl mb-2">🔒</div>
-              <h3 className="text-lg font-semibold mb-1">Secure & Private</h3>
+              <h3 className="text-lg font-semibold mb-2 text-blue-600">Secure & Private</h3>
               <p className="text-gray-600 text-sm">
                 Your data is secure with authentication and encryption.
               </p>
             </div>
             
             <div className="bg-white p-4 rounded-lg shadow-md hover:shadow-xl transition transform hover:-translate-y-1">
-              <div className="text-blue-600 text-3xl mb-2">📱</div>
-              <h3 className="text-lg font-semibold mb-1">Responsive Design</h3>
+              <h3 className="text-lg font-semibold mb-2 text-blue-600">Responsive Design</h3>
               <p className="text-gray-600 text-sm">
                 Access your tasks from any device, anywhere.
               </p>

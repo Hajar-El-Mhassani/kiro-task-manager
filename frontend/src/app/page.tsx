@@ -124,7 +124,7 @@ export default function LandingPage() {
       </section>
 
       {/* Why Choose TaskFlow Section */}
-      <section className="py-20 px-8 md:px-16 bg-white">
+      <section className="py-20 px-8 md:px-16 bg-gradient-to-b from-blue-50 to-white">
         <div className="max-w-6xl mx-auto">
           {/* Section Header */}
           <div className="text-center mb-16">
